@@ -1,0 +1,27 @@
+{
+    "cSpell.words": [
+        "nixuite"
+    ],
+
+        // تنظیمات کلی
+    "editor.codeLens": true,
+
+    // برای TS/JS 
+    "typescript.referencesCodeLens.enabled": true,
+    "typescript.implementationsCodeLens.enabled": true,
+
+    // (در صورت نیاز برای JS خالص هم می‌تونی اینو بذاری)
+    "javascript.referencesCodeLens.enabled": true,
+
+     "workbench.colorCustomizations": {
+        // Bar
+        "activityBar.background": "#212e67",
+        "activityBar.foreground": "#9ca6d6",
+        "activityBar.inactiveForeground": "#5564b1",
+        // Title
+        "titleBar.activeBackground": "#263268",
+        "titleBar.activeForeground": "#ced5f4",
+        "titleBar.inactiveBackground": "#263268",
+        "titleBar.inactiveForeground": "#6f7ab0"
+    },
+}
