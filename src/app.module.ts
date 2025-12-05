@@ -5,6 +5,7 @@ import { AppInstallModule } from './app-install/app-install.module';
 import { UserModule } from './user/user.module';
 import { AuthModule } from './auth/auth.module';
 import { AppStoreModule } from './app-store/app-store.module';
+import { ProductModule } from './product/product.module';
 import { ConfigModule } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import * as redisStore from 'cache-manager-redis-store';
@@ -33,6 +34,7 @@ import { PassportModule } from '@nestjs/passport';
     UserModule,
     AppStoreModule,
     AppInstallModule,
+    ProductModule,
   ],
   controllers: [AppController],
   providers: [

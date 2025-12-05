@@ -19,8 +19,17 @@ export class User {
   @Prop({ required: true })
   passwordHash: string;
 
-  @Prop({ default: 'user', type: UserRole.Admin })
-  role: string;
+  @Prop({ default: UserRole.User, enum: Object.values(UserRole) })
+  role: UserRole;
+
+  @Prop({ type: String })
+  department?: string; // For reviewers: QA, Design, Security, etc.
+
+  @Prop({ type: Boolean, default: false })
+  isReviewer: boolean; // Quick check if user is a reviewer
+
+  @Prop({ type: [String], default: [] })
+  roles: string[]; // Support multiple roles: ['designer', 'reviewer']
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);
