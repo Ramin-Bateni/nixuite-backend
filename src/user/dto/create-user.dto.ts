@@ -1,5 +1,5 @@
 // src/user/dto/create-user.dto.ts
-import { IsEmail, IsString, MinLength, IsEnum } from 'class-validator';
+import { IsEmail, IsString, MinLength, IsEnum, IsArray } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { UserRole } from '@/common/enums';
 
@@ -21,7 +21,8 @@ export class CreateUserDto {
   @IsString()
   lastName: string;
 
-  @ApiProperty({ enum: UserRole, example: UserRole.User })
-  @IsEnum(UserRole)
-  role: UserRole;
+  @ApiProperty({ enum: UserRole, example: [UserRole.User], isArray: true })
+  @IsArray()
+  @IsEnum(UserRole, { each: true })
+  roles: UserRole[];
 }

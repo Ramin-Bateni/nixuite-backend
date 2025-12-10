@@ -4,7 +4,7 @@ import { AppService } from './app.service';
 import { AppInstallModule } from './app-install/app-install.module';
 import { UserModule } from './user/user.module';
 import { AuthModule } from './auth/auth.module';
-import { AppStoreModule } from './app-store/app-store.module';
+// import { AppStoreModule } from './app-store/app-store.module';
 import { ProductModule } from './product/product.module';
 import { ConfigModule } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
@@ -15,6 +15,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { PassportModule } from '@nestjs/passport';
+
+import { TagModule } from './tag/tag.module';
 
 @Module({
   imports: [
@@ -32,9 +34,10 @@ import { PassportModule } from '@nestjs/passport';
     MongooseModule.forRoot(process.env.MONGO_URI!),
     AuthModule,
     UserModule,
-    AppStoreModule,
+    // AppStoreModule,
     AppInstallModule,
     ProductModule,
+    TagModule,
   ],
   controllers: [AppController],
   providers: [

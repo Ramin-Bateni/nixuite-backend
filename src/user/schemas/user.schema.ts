@@ -16,20 +16,30 @@ export class User {
   @Prop({ required: true })
   lastName: string;
 
-  @Prop({ required: true })
-  passwordHash: string;
+  @Prop({ required: false })
+  passwordHash?: string;
 
-  @Prop({ default: UserRole.User, enum: Object.values(UserRole) })
-  role: UserRole;
+  @Prop()
+  googleId?: string;
+
+  @Prop()
+  githubId?: string;
+
+  @Prop()
+  avatar?: string;
+
+  @Prop({ 
+    type: [String], 
+    default: [UserRole.User], 
+    enum: Object.values(UserRole) 
+  })
+  roles: UserRole[]; // Support multiple roles per user
 
   @Prop({ type: String })
   department?: string; // For reviewers: QA, Design, Security, etc.
 
   @Prop({ type: Boolean, default: false })
   isReviewer: boolean; // Quick check if user is a reviewer
-
-  @Prop({ type: [String], default: [] })
-  roles: string[]; // Support multiple roles: ['designer', 'reviewer']
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

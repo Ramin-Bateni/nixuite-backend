@@ -22,5 +22,6 @@
       "@common/*": ["src/common/*"],
 
     }
-  }
+  },
+  "exclude": ["src/app-store"]
 }

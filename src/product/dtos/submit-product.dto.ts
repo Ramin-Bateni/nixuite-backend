@@ -40,6 +40,9 @@ export class PlanDto {
 }
 
 export class SubmitProductDto {
+  @IsString()
+  manifestVersion: string;
+
   @IsEnum(ProductType)
   productType: ProductType;
 
@@ -111,6 +114,10 @@ export class SubmitProductDto {
   @IsOptional()
   @IsObject()
   metadata?: Record<string, any>;
+
+  @IsObject()
+  rawManifest: Record<string, any>;
 }
+
 
 

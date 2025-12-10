@@ -14,6 +14,9 @@ export class Product {
   @Prop({ required: true, enum: Object.values(ProductType) })
   productType: ProductType; // nixapp, nixtheme, nixasset
 
+  @Prop({ required: true, default: '1.0.0' })
+  manifestVersion: string;
+
   @Prop({ required: true })
   name: string; // Internal name (slug)
 
@@ -32,8 +35,8 @@ export class Product {
   @Prop({ type: [String], default: [] })
   tags: string[]; // For search/discovery
 
-  @Prop({ required: true })
-  category: string;
+  // @Prop({ required: true })
+  // category: string; // DEPRECATED: Use ProductCategoryMapping
 
   @Prop({ type: Types.ObjectId, ref: 'User', required: true })
   designerId: Types.ObjectId; // Creator
@@ -51,17 +54,21 @@ export class Product {
   @Prop({ type: Number, default: 0 })
   fileSize?: number; // In bytes
 
-  @Prop({ type: [String], default: [] })
-  screenshots: string[]; // Screenshot URLs
+  // DEPRECATED: Moved to ProductMedia
+  // @Prop({ type: [String], default: [] })
+  // screenshots: string[]; 
 
-  @Prop({ type: String })
-  iconUrl?: string;
+  // DEPRECATED: Moved to ProductMedia
+  // @Prop({ type: String })
+  // iconUrl?: string;
 
-  @Prop({ type: String })
-  bannerUrl?: string;
+  // DEPRECATED: Moved to ProductMedia
+  // @Prop({ type: String })
+  // bannerUrl?: string;
 
-  @Prop({ type: String })
-  previewVideoUrl?: string;
+  // DEPRECATED: Moved to ProductMedia
+  // @Prop({ type: String })
+  // previewVideoUrl?: string;
 
   @Prop({ type: Object })
   author: {
@@ -110,6 +117,9 @@ export class Product {
 
   @Prop({ type: Object })
   metadata?: Record<string, any>; // Additional product-specific data
+
+  @Prop({ type: Object })
+  rawManifest?: Record<string, any>; // Original JSON manifest
 }
 
 export const ProductSchema = SchemaFactory.createForClass(Product);
@@ -119,7 +129,8 @@ ProductSchema.index({ designerId: 1 });
 ProductSchema.index({ status: 1 });
 ProductSchema.index({ productType: 1 });
 ProductSchema.index({ tags: 1 });
-ProductSchema.index({ category: 1 });
+// ProductSchema.index({ category: 1 }); // DEPRECATED
 ProductSchema.index({ name: 1, version: 1 }, { unique: true });
+
 
 

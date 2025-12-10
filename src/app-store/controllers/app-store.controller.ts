@@ -12,6 +12,7 @@ import {
   DefaultValuePipe,
   ParseArrayPipe,
   ParseIntPipe,
+  Logger,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -31,11 +32,18 @@ import { Public } from '@/common/decorators/public.decorator';
 import { AuthNeed } from '@/common/decorators/swagger-auth.decorator';
 import { PaginatedResult } from '@/common/dtos/paginatedResult.dto';
 
+/**
+ * @deprecated Use ProductController instead
+ */
 @AuthNeed() // فقط JWT نیاز دارد
 @ApiTags('AppStore')
 @Controller('apps')
 export class AppStoreController {
-  constructor(private readonly appStoreService: AppStoreService) {}
+  private readonly logger = new Logger(AppStoreController.name);
+
+  constructor(private readonly appStoreService: AppStoreService) {
+    this.logger.warn('AppStoreController is deprecated. Use ProductController instead.');
+  }
 
   @Public()
   @Get()

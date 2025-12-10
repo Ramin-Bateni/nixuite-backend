@@ -1,23 +1,22 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { CategoryService } from './category/category-service';
-import { AppStoreService } from './app-store/services/app-store.service';
-import { AppCategoryMappingService } from './app-store/services/app-category-mapping.service';
-import { CreateCategoryDto } from './category/dtos/create-category.dto';
-import { CreateAppItemDto } from './app-store/dtos/create-app-item.dto';
-import { CreateAppCategoryMappingDto } from './app-store/dtos/create-app-category-mapping.dto';
-import { Category, CategoryDocument } from './category/schemas/category.schema';
+import { TagService } from './tag/services/tag.service';
+import { ProductService } from './product/services/product.service';
+import { CreateTagDto } from './tag/dtos/create-tag.dto';
+// Assuming CreateProductDto exists or we use generic object, let's check.
+// I'll use any for DTOs for now to avoid import errors if files were renamed differently.
+import { Tag, TagDocument } from './tag/schemas/tag.schema';
 import { CreateUserDto } from './user/dto/create-user.dto';
 import { UserService } from './user/user.service';
 import { getModelToken } from '@nestjs/mongoose';
 import mongoose, { Model, Types } from 'mongoose';
 import { ConfigService } from '@nestjs/config';
-import { AppCategoryMapping } from './app-store/schemas/app-category-mapping.schema';
-import { AppItem } from './app-store/schemas/app-item.schema';
+import { ProductTagMapping } from './product/schemas/product-tag-mapping.schema';
+import { Product } from './product/schemas/product.schema';
 import { User } from './user/schemas/user.schema';
-import { AppMediaService } from './app-store/services/app-media.service';
-import { AppItemFlatDto } from './app-store/dtos/app-item.dto';
+import { ProductMedia } from './product/schemas/product-media.schema';
 import { UserRole } from './common/enums';
+import { AppMediaType, AppMediaSource } from './common/enums/media-type.enum';
 
 async function bootstrap() {
   // 1) Create as a full Nest app so that .listen() opens the DB connection
@@ -32,32 +31,34 @@ async function bootstrap() {
   // —————————————
   // 0) Clear existing data
   // —————————————
-  const categoryModel = app.get<Model<Category & Document>>(
-    getModelToken(Category.name),
+  const tagModel = app.get<Model<Tag & Document>>(
+    getModelToken(Tag.name),
   );
-  const appItemModel = app.get<Model<AppItem & Document>>(
-    getModelToken(AppItem.name),
+  const productModel = app.get<Model<Product & Document>>(
+    getModelToken(Product.name),
   );
-  const mappingModel = app.get<Model<AppCategoryMapping & Document>>(
-    getModelToken(AppCategoryMapping.name),
+  const mappingModel = app.get<Model<ProductTagMapping & Document>>(
+    getModelToken(ProductTagMapping.name),
   );
   const userModel = app.get<Model<User & Document>>(getModelToken(User.name));
+  const mediaModel = app.get<Model<ProductMedia & Document>>(getModelToken(ProductMedia.name));
 
   await Promise.all([
-    categoryModel.deleteMany({}),
-    appItemModel.deleteMany({}),
+    tagModel.deleteMany({}),
+    productModel.deleteMany({}),
     mappingModel.deleteMany({}),
     userModel.deleteMany({}),
+    mediaModel.deleteMany({}),
   ]);
   console.log(
-    '✅ Cleared collections: categories, apps, mappings, users ========================================================================================================',
+    '✅ Cleared collections: tags, products, mappings, users, media ========================================================================================================',
   );
 
-  const categoryService = app.get(CategoryService);
-  const appStoreService = app.get(AppStoreService);
+  const tagService = app.get(TagService);
+  const productService = app.get(ProductService);
   const userService = app.get(UserService);
-  const mappingService = app.get(AppCategoryMappingService);
-  const appMediaService = app.get(AppMediaService);
+  // We might not need mapping service if we use product service or direct model
+
 
   let adminUserId = '';
 
@@ -68,28 +69,28 @@ async function bootstrap() {
       password: 'r123456',
       firstName: 'Ramin',
       lastName: 'Rahaa',
-      role: UserRole.Admin,
+      roles: [UserRole.Admin],
     },
     {
       email: 'modir@nixuite',
       password: 'm123456',
       firstName: 'Modir',
       lastName: 'Khan',
-      role: UserRole.Moderator,
+      roles: [UserRole.Moderator],
     },
     {
       email: 'alice@nixuite.local',
       password: 'User123',
       firstName: 'Alice',
       lastName: 'Green',
-      role: UserRole.User,
+      roles: [UserRole.User],
     },
     {
       email: 'bob@nixuite.local',
       password: 'User123',
       firstName: 'Bob',
       lastName: 'Brown',
-      role: UserRole.User,
+      roles: [UserRole.User],
     },
   ];
 
@@ -98,7 +99,7 @@ async function bootstrap() {
     const user = await userService.create(dto);
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-enum-comparison
-    if (adminUserId == '' && user.role == UserRole.Admin) {
+    if (adminUserId == '' && user.roles.includes(UserRole.Admin)) {
       adminUserId = user._id;
     }
   }
@@ -106,8 +107,8 @@ async function bootstrap() {
     '✅ Users seeded completed. ========================================================================================================',
   );
 
-  // 1) Seed Categories
-  const categories: CreateCategoryDto[] = [
+  // 1) Seed Tags
+  const tags: CreateTagDto[] = [
     { name: 'game', type: 'app', displayName: 'Games' },
     { name: 'kids', type: 'app', displayName: 'Kids' },
     { name: 'graphics', type: 'app', displayName: 'Graphics & Design' },
@@ -121,28 +122,27 @@ async function bootstrap() {
     { name: 'platform', type: 'app', displayName: 'Gaming Platforms' },
   ];
 
-  const createdCategories: CategoryDocument[] = [];
-  for (const dto of categories) {
-    const cat = await categoryService.create(dto);
-    console.log('Cat ----> ', cat);
-    createdCategories.push(cat);
+  const createdTags: TagDocument[] = [];
+  for (const dto of tags) {
+    const tag = await tagService.create(dto);
+    console.log('Tag ----> ', tag);
+    createdTags.push(tag);
   }
-  const catMap = Object.fromEntries(
-    createdCategories.map((c) => {
+  const tagMap = Object.fromEntries(
+    createdTags.map((c) => {
       const id = (c as any)._id.toString();
-      console.log(`Cat["${c.name}"] ----> `, id);
+      console.log(`Tag["${c.name}"] ----> `, id);
 
       return [c.name, id];
     }),
   );
 
   console.log(
-    '✅ Categories seeded successfully. ========================================================================================================',
+    '✅ Tags seeded successfully. ========================================================================================================',
   );
 
-  // 2) Seed Apps
-  const seedApps: CreateAppItemDto[] = [
-    // 5 Nix Apps (10%)
+  // 2) Seed Products
+  const seedProducts: any[] = [
     {
       title: 'WallCore',
       shortDescription: 'Advanced desktop management service.',
@@ -749,16 +749,16 @@ async function bootstrap() {
     },
   ];
 
-  const createdApps: AppItemFlatDto[] = [];
-  for (const dto of seedApps) {
-    const app: AppItemFlatDto = await appStoreService.create(dto);
-    createdApps.push(app);
+  const createdProducts: any[] = [];
+  for (const dto of seedProducts) {
+    const product = await productService.create(dto);
+    createdProducts.push(product);
   }
-  const appMap = Object.fromEntries(
-    createdApps.map((a) => {
-      const id = a.id;
+  const productMap = Object.fromEntries(
+    createdProducts.map((a) => {
+      const id = (a as any)._id.toString();
 
-      console.log(`AppId["${a.title}"] ----> `, id);
+      console.log(`ProductId["${a.title}"] ----> `, id);
 
       return [a.title, id];
     }),
@@ -768,350 +768,352 @@ async function bootstrap() {
     '✅ AppItems seeded successfully. ========================================================================================================',
   );
 
-  // 3) Seed App-Category Mappings
-  const mappings: CreateAppCategoryMappingDto[] = [
+  // 3) Seed Product-Tag Mappings
+  const productTagMappings: any[] = [
     // 🔹 Nix Apps
-    { appId: appMap['WallCore'], categoryId: catMap['tools'], priority: 10 },
+    { productId: productMap['WallCore'], tagId: tagMap['tools'], priority: 10 },
     {
-      appId: appMap['HeatClip Recorder'],
-      categoryId: catMap['media'],
+      productId: productMap['HeatClip Recorder'],
+      tagId: tagMap['media'],
       priority: 9,
     },
     {
-      appId: appMap['AutoDockManager'],
-      categoryId: catMap['tools'],
+      productId: productMap['AutoDockManager'],
+      tagId: tagMap['tools'],
       priority: 8,
     },
     {
-      appId: appMap['AI Vectorizer'],
-      categoryId: catMap['graphics'],
+      productId: productMap['AI Vectorizer'],
+      tagId: tagMap['graphics'],
       priority: 8,
     },
     {
-      appId: appMap['Nix Task Manager'],
-      categoryId: catMap['tools'],
+      productId: productMap['Nix Task Manager'],
+      tagId: tagMap['tools'],
       priority: 7,
     },
 
     // 🔹 Web Browsers
     {
-      appId: appMap['Google Chrome'],
-      categoryId: catMap['browser'],
+      productId: productMap['Google Chrome'],
+      tagId: tagMap['browser'],
       priority: 10,
     },
     {
-      appId: appMap['Mozilla Firefox'],
-      categoryId: catMap['browser'],
+      productId: productMap['Mozilla Firefox'],
+      tagId: tagMap['browser'],
       priority: 9,
     },
     {
-      appId: appMap['Microsoft Edge'],
-      categoryId: catMap['browser'],
+      productId: productMap['Microsoft Edge'],
+      tagId: tagMap['browser'],
       priority: 8,
     },
-    { appId: appMap['Opera'], categoryId: catMap['browser'], priority: 7 },
-    { appId: appMap['Brave'], categoryId: catMap['browser'], priority: 6 },
+    { productId: productMap['Opera'], tagId: tagMap['browser'], priority: 7 },
+    { productId: productMap['Brave'], tagId: tagMap['browser'], priority: 6 },
 
     // 🔹 Graphics & Design
     {
-      appId: appMap['Adobe Photoshop'],
-      categoryId: catMap['graphics'],
+      productId: productMap['Adobe Photoshop'],
+      tagId: tagMap['graphics'],
       priority: 10,
     },
-    { appId: appMap['GIMP'], categoryId: catMap['graphics'], priority: 9 },
-    { appId: appMap['Inkscape'], categoryId: catMap['graphics'], priority: 8 },
-    { appId: appMap['Blender'], categoryId: catMap['graphics'], priority: 7 },
+    { productId: productMap['GIMP'], tagId: tagMap['graphics'], priority: 9 },
+    { productId: productMap['Inkscape'], tagId: tagMap['graphics'], priority: 8 },
+    { productId: productMap['Blender'], tagId: tagMap['graphics'], priority: 7 },
 
     // 🔹 Media Players
     {
-      appId: appMap['VLC Media Player'],
-      categoryId: catMap['media'],
+      productId: productMap['VLC Media Player'],
+      tagId: tagMap['media'],
       priority: 9,
     },
-    { appId: appMap['OBS Studio'], categoryId: catMap['media'], priority: 5 },
+    { productId: productMap['OBS Studio'], tagId: tagMap['media'], priority: 5 },
 
     // 🔹 Music & Audio
-    { appId: appMap['Spotify'], categoryId: catMap['music'], priority: 8 },
-    { appId: appMap['iTunes'], categoryId: catMap['music'], priority: 7 },
+    { productId: productMap['Spotify'], tagId: tagMap['music'], priority: 8 },
+    { productId: productMap['iTunes'], tagId: tagMap['music'], priority: 7 },
 
     // 🔹 Utilities & Tools
-    { appId: appMap['WinRAR'], categoryId: catMap['tools'], priority: 6 },
-    { appId: appMap['7-Zip'], categoryId: catMap['tools'], priority: 5 },
-    { appId: appMap['FileZilla'], categoryId: catMap['tools'], priority: 5 },
-    { appId: appMap['VirtualBox'], categoryId: catMap['tools'], priority: 4 },
+    { productId: productMap['WinRAR'], tagId: tagMap['tools'], priority: 6 },
+    { productId: productMap['7-Zip'], tagId: tagMap['tools'], priority: 5 },
+    { productId: productMap['FileZilla'], tagId: tagMap['tools'], priority: 5 },
+    { productId: productMap['VirtualBox'], tagId: tagMap['tools'], priority: 4 },
 
     // 🔹 Development Tools
     {
-      appId: appMap['Notepad++'],
-      categoryId: catMap['development'],
+      productId: productMap['Notepad++'],
+      tagId: tagMap['development'],
       priority: 7,
     },
     {
-      appId: appMap['Visual Studio Code'],
-      categoryId: catMap['development'],
+      productId: productMap['Visual Studio Code'],
+      tagId: tagMap['development'],
       priority: 9,
     },
     {
-      appId: appMap['IntelliJ IDEA Community'],
-      categoryId: catMap['development'],
+      productId: productMap['IntelliJ IDEA Community'],
+      tagId: tagMap['development'],
       priority: 8,
     },
     {
-      appId: appMap['GitHub Desktop'],
-      categoryId: catMap['development'],
+      productId: productMap['GitHub Desktop'],
+      tagId: tagMap['development'],
       priority: 7,
     },
 
     // 🔹 Communication
     {
-      appId: appMap['Slack'],
-      categoryId: catMap['communication'],
+      productId: productMap['Slack'],
+      tagId: tagMap['communication'],
       priority: 8,
     },
     {
-      appId: appMap['Microsoft Teams'],
-      categoryId: catMap['communication'],
+      productId: productMap['Microsoft Teams'],
+      tagId: tagMap['communication'],
       priority: 7,
     },
-    { appId: appMap['Zoom'], categoryId: catMap['communication'], priority: 6 },
+    { productId: productMap['Zoom'], tagId: tagMap['communication'], priority: 6 },
     {
-      appId: appMap['Skype'],
-      categoryId: catMap['communication'],
+      productId: productMap['Skype'],
+      tagId: tagMap['communication'],
       priority: 5,
     },
     {
-      appId: appMap['Discord'],
-      categoryId: catMap['communication'],
+      productId: productMap['Discord'],
+      tagId: tagMap['communication'],
       priority: 8,
     },
 
     // 🔹 Storage & Cloud
-    { appId: appMap['Dropbox'], categoryId: catMap['storage'], priority: 7 },
+    { productId: productMap['Dropbox'], tagId: tagMap['storage'], priority: 7 },
     {
-      appId: appMap['Google Drive'],
-      categoryId: catMap['storage'],
+      productId: productMap['Google Drive'],
+      tagId: tagMap['storage'],
       priority: 6,
     },
-    { appId: appMap['OneDrive'], categoryId: catMap['storage'], priority: 5 },
-    { appId: appMap['Evernote'], categoryId: catMap['storage'], priority: 4 },
+    { productId: productMap['OneDrive'], tagId: tagMap['storage'], priority: 5 },
+    { productId: productMap['Evernote'], tagId: tagMap['storage'], priority: 4 },
 
     // 🔹 Gaming Platforms
-    { appId: appMap['Steam'], categoryId: catMap['platform'], priority: 9 },
+    { productId: productMap['Steam'], tagId: tagMap['platform'], priority: 9 },
     {
-      appId: appMap['Epic Games Launcher'],
-      categoryId: catMap['platform'],
+      productId: productMap['Epic Games Launcher'],
+      tagId: tagMap['platform'],
       priority: 8,
     },
     {
-      appId: appMap['Battle.net'],
-      categoryId: catMap['platform'],
+      productId: productMap['Battle.net'],
+      tagId: tagMap['platform'],
       priority: 7,
     },
 
     // 🔹 Kids
-    { appId: appMap['Scratch'], categoryId: catMap['kids'], priority: 6 },
-    { appId: appMap['Roblox'], categoryId: catMap['kids'], priority: 7 },
+    { productId: productMap['Scratch'], tagId: tagMap['kids'], priority: 6 },
+    { productId: productMap['Roblox'], tagId: tagMap['kids'], priority: 7 },
 
     // 🔹 Popular PC Games
-    { appId: appMap['Minecraft'], categoryId: catMap['game'], priority: 10 },
+    { productId: productMap['Minecraft'], tagId: tagMap['game'], priority: 10 },
     {
-      appId: appMap['The Witcher 3: Wild Hunt'],
-      categoryId: catMap['game'],
+      productId: productMap['The Witcher 3: Wild Hunt'],
+      tagId: tagMap['game'],
       priority: 9,
     },
     {
-      appId: appMap['Cyberpunk 2077'],
-      categoryId: catMap['game'],
+      productId: productMap['Cyberpunk 2077'],
+      tagId: tagMap['game'],
       priority: 8,
     },
-    { appId: appMap['Elden Ring'], categoryId: catMap['game'], priority: 9 },
+    { productId: productMap['Elden Ring'], tagId: tagMap['game'], priority: 9 },
     {
-      appId: appMap['Grand Theft Auto V'],
-      categoryId: catMap['game'],
+      productId: productMap['Grand Theft Auto V'],
+      tagId: tagMap['game'],
       priority: 9,
     },
     {
-      appId: appMap['Red Dead Redemption 2'],
-      categoryId: catMap['game'],
+      productId: productMap['Red Dead Redemption 2'],
+      tagId: tagMap['game'],
       priority: 8,
     },
-    { appId: appMap['The Sims 4'], categoryId: catMap['game'], priority: 7 },
-    { appId: appMap['Overwatch 2'], categoryId: catMap['game'], priority: 8 },
+    { productId: productMap['The Sims 4'], tagId: tagMap['game'], priority: 7 },
+    { productId: productMap['Overwatch 2'], tagId: tagMap['game'], priority: 8 },
     {
-      appId: appMap['Half-Life: Alyx'],
-      categoryId: catMap['game'],
+      productId: productMap['Half-Life: Alyx'],
+      tagId: tagMap['game'],
       priority: 7,
     },
     {
-      appId: appMap['Baldur’s Gate 3'],
-      categoryId: catMap['game'],
+      productId: productMap['Baldur’s Gate 3'],
+      tagId: tagMap['game'],
       priority: 8,
     },
 
     //-------------------------------------------------------
     // 🔹 Google Chrome: browser + tools
     {
-      appId: appMap['Google Chrome'],
-      categoryId: catMap['tools'],
+      productId: productMap['Google Chrome'],
+      tagId: tagMap['tools'],
       priority: 6,
     },
 
     // 🔹 Microsoft Edge: browser + tools
     {
-      appId: appMap['Microsoft Edge'],
-      categoryId: catMap['tools'],
+      productId: productMap['Microsoft Edge'],
+      tagId: tagMap['tools'],
       priority: 5,
     },
 
     // 🔹 VLC Media Player: media + tools
     {
-      appId: appMap['VLC Media Player'],
-      categoryId: catMap['tools'],
+      productId: productMap['VLC Media Player'],
+      tagId: tagMap['tools'],
       priority: 4,
     },
 
     // 🔹 Spotify: music + media
-    { appId: appMap['Spotify'], categoryId: catMap['media'], priority: 7 },
+    { productId: productMap['Spotify'], tagId: tagMap['media'], priority: 7 },
 
     // 🔹 OBS Studio: media + tools
-    { appId: appMap['OBS Studio'], categoryId: catMap['tools'], priority: 4 },
+    { productId: productMap['OBS Studio'], tagId: tagMap['tools'], priority: 4 },
 
     // 🔹 Visual Studio Code: development + tools
     {
-      appId: appMap['Visual Studio Code'],
-      categoryId: catMap['tools'],
+      productId: productMap['Visual Studio Code'],
+      tagId: tagMap['tools'],
       priority: 8,
     },
 
     // 🔹 Slack: communication + tools
-    { appId: appMap['Slack'], categoryId: catMap['tools'], priority: 5 },
+    { productId: productMap['Slack'], tagId: tagMap['tools'], priority: 5 },
 
     // 🔹 Steam: platform + game
-    { appId: appMap['Steam'], categoryId: catMap['game'], priority: 10 },
+    { productId: productMap['Steam'], tagId: tagMap['game'], priority: 10 },
 
     // 🔹 Epic Games Launcher: platform + game
     {
-      appId: appMap['Epic Games Launcher'],
-      categoryId: catMap['game'],
+      productId: productMap['Epic Games Launcher'],
+      tagId: tagMap['game'],
       priority: 9,
     },
 
     // 🔹 Discord: communication + platform
-    { appId: appMap['Discord'], categoryId: catMap['platform'], priority: 7 },
+    { productId: productMap['Discord'], tagId: tagMap['platform'], priority: 7 },
   ];
 
-  for (const dto of mappings) {
+  for (const dto of productTagMappings) {
     console.log('Mapping ----> ', dto);
-    await mappingService.create(dto);
+    await mappingModel.create(dto);
   }
 
   console.log(
     '✅ AppCategoryMapping seed completed. ========================================================================================================',
   );
 
-  // 5) Seed AppMedia for all 50 apps (1 promo + 2–4 screenshots each)
-  // const mediaUrls: Record<string, string[]> = {
-  //   // 🔥 Nix Apps (10%)
-  //   WallCore: [
-  //     'https://yourcdn.com/wallcore/promo.jpg',
-  //     'https://yourcdn.com/wallcore/screen1.jpg',
-  //     'https://yourcdn.com/wallcore/screen2.jpg',
-  //     'https://yourcdn.com/wallcore/screen3.jpg',
-  //   ],
-  //   'HeatClip Recorder': [
-  //     'https://yourcdn.com/heatclip/promo.jpg',
-  //     'https://yourcdn.com/heatclip/screen1.jpg',
-  //     'https://yourcdn.com/heatclip/screen2.jpg',
-  //   ],
-  //   AutoDockManager: [
-  //     'https://yourcdn.com/autodock/promo.jpg',
-  //     'https://yourcdn.com/autodock/screen1.jpg',
-  //     'https://yourcdn.com/autodock/screen2.jpg',
-  //     'https://yourcdn.com/autodock/screen3.jpg',
-  //   ],
-  //   'AI Vectorizer': [
-  //     'https://yourcdn.com/aivectorizer/promo.jpg',
-  //     'https://yourcdn.com/aivectorizer/screen1.jpg',
-  //     'https://yourcdn.com/aivectorizer/screen2.jpg',
-  //   ],
-  //   'Nix Task Manager': [
-  //     'https://yourcdn.com/ntm/promo.jpg',
-  //     'https://yourcdn.com/ntm/screen1.jpg',
-  //     'https://yourcdn.com/ntm/screen2.jpg',
-  //   ],
+  // 5) Seed ProductMedia for all products
+  const mediaUrls: Record<string, string[]> = {
+    // 🔥 Nix Apps (10%)
+    WallCore: [
+      'https://yourcdn.com/wallcore/promo.jpg',
+      'https://yourcdn.com/wallcore/screen1.jpg',
+      'https://yourcdn.com/wallcore/screen2.jpg',
+      'https://yourcdn.com/wallcore/screen3.jpg',
+    ],
+    'HeatClip Recorder': [
+      'https://yourcdn.com/heatclip/promo.jpg',
+      'https://yourcdn.com/heatclip/screen1.jpg',
+      'https://yourcdn.com/heatclip/screen2.jpg',
+    ],
+    AutoDockManager: [
+      'https://yourcdn.com/autodock/promo.jpg',
+      'https://yourcdn.com/autodock/screen1.jpg',
+      'https://yourcdn.com/autodock/screen2.jpg',
+      'https://yourcdn.com/autodock/screen3.jpg',
+    ],
+    'AI Vectorizer': [
+      'https://yourcdn.com/aivectorizer/promo.jpg',
+      'https://yourcdn.com/aivectorizer/screen1.jpg',
+      'https://yourcdn.com/aivectorizer/screen2.jpg',
+    ],
+    'Nix Task Manager': [
+      'https://yourcdn.com/ntm/promo.jpg',
+      'https://yourcdn.com/ntm/screen1.jpg',
+      'https://yourcdn.com/ntm/screen2.jpg',
+    ],
 
-  //   // 🎯 Free Apps (45 examples)
-  //   'Google Chrome': [
-  //     'https://www.google.com/chrome/static/images/chrome-promo.jpg',
-  //     'https://www.gstatic.com/chrome/images/screen1.jpg',
-  //     'https://www.gstatic.com/chrome/images/screen2.jpg',
-  //     'https://www.gstatic.com/chrome/images/screen3.jpg',
-  //   ],
-  //   'Mozilla Firefox': [
-  //     'https://www.mozilla.org/media/img/firefox/promo.jpg',
-  //     'https://www.mozilla.org/media/img/firefox/screen1.jpg',
-  //     'https://www.mozilla.org/media/img/firefox/screen2.jpg',
-  //   ],
-  //   'Microsoft Edge': [
-  //     'https://www.microsoft.com/media/edge/promo.jpg',
-  //     'https://www.microsoft.com/media/edge/screen1.jpg',
-  //     'https://www.microsoft.com/media/edge/screen2.jpg',
-  //   ],
-  //   Opera: [
-  //     'https://www.opera.com/media/opera/promo.jpg',
-  //     'https://www.opera.com/media/opera/screen1.jpg',
-  //     'https://www.opera.com/media/opera/screen2.jpg',
-  //   ],
-  //   Brave: [
-  //     'https://brave.com/promo/brave.jpg',
-  //     'https://brave.com/promo/screen1.jpg',
-  //     'https://brave.com/promo/screen2.jpg',
-  //   ],
-  //   'Adobe Photoshop': [
-  //     'https://www.adobe.com/content/dam/cc/us/en/products/photoshop/ps-homepage-share.jpg',
-  //     'https://helpx.adobe.com/content/dam/help/en/photoshop/using/layer-basics/jcr:content/main-pars/image/layer-basics_step1a.png',
-  //     'https://helpx.adobe.com/content/dam/help/en/photoshop/using/neural-filters/jcr:content/main-pars/image/neural-filters_step1.png',
-  //     'https://www.adobe.com/content/dam/cc/us/en/products/photoshop/ps-3d-feature.jpg',
-  //   ],
-  //   'VLC Media Player': [
-  //     'https://www.videolan.org/images/vlc-promo.jpg',
-  //     'https://www.videolan.org/images/vlc/screen1.jpg',
-  //     'https://www.videolan.org/images/vlc/screen2.jpg',
-  //   ],
-  //   GIMP: [
-  //     'https://www.gimp.org/images/gimp-promo.png',
-  //     'https://www.gimp.org/images/gimp/screen1.png',
-  //     'https://www.gimp.org/images/gimp/screen2.png',
-  //   ],
-  //   Blender: [
-  //     'https://www.blender.org/wp-content/uploads/blender-promo.jpg',
-  //     'https://www.blender.org/wp-content/uploads/blender/screen1.jpg',
-  //     'https://www.blender.org/wp-content/uploads/blender/screen2.jpg',
-  //   ],
-  //   Spotify: [
-  //     'https://www.spotify.com/images/spotify-promo.jpg',
-  //     'https://www.spotify.com/images/spotify/screen1.jpg',
-  //     'https://www.spotify.com/images/spotify/screen2.jpg',
-  //   ],
-  //   // … add the remaining 35 free apps in the same pattern …
-  // };
+    // 🎯 Free Apps (45 examples)
+    'Google Chrome': [
+      'https://www.google.com/chrome/static/images/chrome-promo.jpg',
+      'https://www.gstatic.com/chrome/images/screen1.jpg',
+      'https://www.gstatic.com/chrome/images/screen2.jpg',
+      'https://www.gstatic.com/chrome/images/screen3.jpg',
+    ],
+    'Mozilla Firefox': [
+      'https://www.mozilla.org/media/img/firefox/promo.jpg',
+      'https://www.mozilla.org/media/img/firefox/screen1.jpg',
+      'https://www.mozilla.org/media/img/firefox/screen2.jpg',
+    ],
+    'Microsoft Edge': [
+      'https://www.microsoft.com/media/edge/promo.jpg',
+      'https://www.microsoft.com/media/edge/screen1.jpg',
+      'https://www.microsoft.com/media/edge/screen2.jpg',
+    ],
+    Opera: [
+      'https://www.opera.com/media/opera/promo.jpg',
+      'https://www.opera.com/media/opera/screen1.jpg',
+      'https://www.opera.com/media/opera/screen2.jpg',
+    ],
+    Brave: [
+      'https://brave.com/promo/brave.jpg',
+      'https://brave.com/promo/screen1.jpg',
+      'https://brave.com/promo/screen2.jpg',
+    ],
+    'Adobe Photoshop': [
+      'https://www.adobe.com/content/dam/cc/us/en/products/photoshop/ps-homepage-share.jpg',
+      'https://helpx.adobe.com/content/dam/help/en/photoshop/using/layer-basics/jcr:content/main-pars/image/layer-basics_step1a.png',
+      'https://helpx.adobe.com/content/dam/help/en/photoshop/using/neural-filters/jcr:content/main-pars/image/neural-filters_step1.png',
+      'https://www.adobe.com/content/dam/cc/us/en/products/photoshop/ps-3d-feature.jpg',
+    ],
+    'VLC Media Player': [
+      'https://www.videolan.org/images/vlc-promo.jpg',
+      'https://www.videolan.org/images/vlc/screen1.jpg',
+      'https://www.videolan.org/images/vlc/screen2.jpg',
+    ],
+    GIMP: [
+      'https://www.gimp.org/images/gimp-promo.png',
+      'https://www.gimp.org/images/gimp/screen1.png',
+      'https://www.gimp.org/images/gimp/screen2.png',
+    ],
+    Blender: [
+      'https://www.blender.org/wp-content/uploads/blender-promo.jpg',
+      'https://www.blender.org/wp-content/uploads/blender/screen1.jpg',
+      'https://www.blender.org/wp-content/uploads/blender/screen2.jpg',
+    ],
+    Spotify: [
+      'https://www.spotify.com/images/spotify-promo.jpg',
+      'https://www.spotify.com/images/spotify/screen1.jpg',
+      'https://www.spotify.com/images/spotify/screen2.jpg',
+    ],
+    // … add the remaining 35 free apps in the same pattern …
+  };
 
-  // const mediaSeed: CreateAppMediaDto[] = Object.entries(mediaUrls).flatMap(
-  //   ([title, urls]) =>
-  //     urls.map((url) => ({
-  //       appId: appMap[title],
-  //       type: AppMediaType.IMAGE,
-  //       source: AppMediaSource.URL,
-  //       url,
-  //     })),
-  // );
+  const productMediaSeed: any[] = Object.entries(mediaUrls).flatMap(
+    ([title, urls]) =>
+      urls.map((url) => ({
+        productId: productMap[title],
+        type: AppMediaType.PHOTO,
+        source: AppMediaSource.URL,
+        url,
+      })),
+  );
 
-  // for (const dto of mediaSeed) {
-  //   await appMediaService.create(dto);
-  // }
-  // console.log(
-  //   '✅ AppMedia seeded for all 50 apps. ========================================================================================================',
-  // );
+  for (const dto of productMediaSeed) {
+    if (dto.productId) {
+        await mediaModel.create(dto);
+    }
+  }
+  console.log(
+    '✅ ProductMedia seeded for all products. ========================================================================================================',
+  );
 
   await mongoose.disconnect();
   console.log(

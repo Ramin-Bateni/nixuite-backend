@@ -33,7 +33,7 @@ export class UserService {
     const created = new this.userModel({
       email: dto.email,
       passwordHash,
-      role: dto.role,
+      roles: dto.roles,
       firstName: dto.firstName,
       lastName: dto.lastName,
     });

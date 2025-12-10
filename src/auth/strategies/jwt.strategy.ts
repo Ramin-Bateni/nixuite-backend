@@ -5,8 +5,8 @@ import { Cache } from 'cache-manager';
 import { PassportStrategy } from '@nestjs/passport';
 import { Strategy, ExtractJwt } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
-import { AuthService } from './auth.service';
-import { JwtPayload } from './types/jwt-payload';
+import { AuthService } from '../auth.service';
+import { JwtPayload } from '../types/jwt-payload';
 import { ENV_KEYS } from 'src/common/utils/constance';
 
 @Injectable()

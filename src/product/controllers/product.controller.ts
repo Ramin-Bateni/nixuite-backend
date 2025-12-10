@@ -1,4 +1,3 @@
-// src/product/controllers/product.controller.ts
 import {
   Controller,
   Post,
@@ -10,9 +9,15 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  Query,
+  DefaultValuePipe,
+  ParseIntPipe,
+  ParseArrayPipe,
+  Patch,
+  Delete,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { JwtAuthGuard } from '@/auth/jwt.auth.gaurd';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '@/common/decorators/roles.decorator';
 import { RolesGuard } from '@/common/guards/roles.guard';
 import { ProductService } from '../services/product.service';
@@ -21,10 +26,67 @@ import { SubmitReviewDto } from '../dtos/submit-review.dto';
 import { UserRole } from '@/common/enums';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
+import { Public } from '@/common/decorators/public.decorator';
+import { ApiOperation, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
+import { PaginatedResult } from '@/common/dtos/paginatedResult.dto';
+import { ProductWithTagsDto, ProductWithFullDetailsDto } from '../dtos/product.dto';
 
 @Controller('products')
 export class ProductController {
   constructor(private readonly productService: ProductService) {}
+
+  /**
+   * 🌐 Get supported languages
+   * GET /products/supported-languages
+   */
+  @Public()
+  @Get('supported-languages')
+  @ApiOperation({ summary: 'Get list of supported languages' })
+  async getSupportedLanguages() {
+    return this.productService.getSupportedLanguages();
+  }
+
+  /**
+   * 📋 Get list of products
+   * GET /products
+   */
+  @Public()
+  @Get()
+  @ApiOperation({ summary: 'Get list of products' })
+  @ApiOkResponse({ type: PaginatedResult<ProductWithTagsDto> })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'tags', required: false, type: [String] })
+  async getProducts(
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
+    @Query('search') search?: string,
+    @Query('tags', new DefaultValuePipe([]), new ParseArrayPipe({ items: String, optional: true, separator: ',' })) tags?: string[],
+  ): Promise<PaginatedResult<ProductWithTagsDto>> {
+    return this.productService.findProductsWithTags(page, limit, search, tags);
+  }
+
+  /**
+   * 📄 Get list of products with full details
+   * GET /products/details
+   */
+  @Public()
+  @Get('details')
+  @ApiOperation({ summary: 'Get list of products with full details' })
+  @ApiOkResponse({ type: PaginatedResult<ProductWithFullDetailsDto> })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'tags', required: false, type: [String] })
+  async getProductsWithDetails(
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
+    @Query('search') search?: string,
+    @Query('tags', new DefaultValuePipe([]), new ParseArrayPipe({ items: String, optional: true, separator: ',' })) tags?: string[],
+  ): Promise<PaginatedResult<ProductWithFullDetailsDto>> {
+    return this.productService.findProductsWithFullDetails(page, limit, search, tags);
+  }
 
   /**
    * 📤 Submit new product (Designer only)
@@ -109,6 +171,60 @@ export class ProductController {
   }
 
   /**
+   * ✏️ Create a new product (metadata only)
+   * POST /products
+   */
+  @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.Designer, UserRole.Admin)
+  @ApiOperation({ summary: 'Create a new product (metadata only)' })
+  async create(@Body() createDto: any) {
+    return this.productService.create(createDto);
+  }
+
+  /**
+   * ✏️ Update an existing product
+   * PATCH /products/:id
+   */
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.Designer, UserRole.Admin)
+  @ApiOperation({ summary: 'Update an existing product' })
+  async update(@Param('id') id: string, @Body() updateDto: any) {
+    return this.productService.update(id, updateDto);
+  }
+
+  /**
+   * 🗑️ Remove a product
+   * DELETE /products/:id
+   */
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.Designer, UserRole.Admin)
+  @ApiOperation({ summary: 'Delete a product' })
+  async remove(@Param('id') id: string) {
+    return this.productService.remove(id);
+  }
+
+  /**
+   * 📦 Bulk update tags
+   * POST /products/bulk-update-tags
+   */
+  @Post('bulk-update-tags')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.Admin)
+  @ApiOperation({ summary: 'Bulk update tags' })
+  async bulkUpdateTags(
+    @Body() body: { productIds: string[]; tagNames: string[]; assign: boolean },
+  ) {
+    return this.productService.bulkUpdateTags(
+      body.productIds,
+      body.tagNames,
+      body.assign,
+    );
+  }
+
+  /**
    * 📋 Get my products (Designer)
    * GET /products/my
    */
@@ -168,5 +284,6 @@ export class ProductController {
     };
   }
 }
+
 
 
